@@ -68,3 +68,10 @@ AluResult alu_dec(Byte a) {
     AluResult r = alu_sub(a, 1);
     return r;
 }
+
+AluResult alu_mul(Byte a, Byte b) {
+    const std::uint16_t product = static_cast<std::uint16_t>(a) * static_cast<std::uint16_t>(b);
+    AluResult r = make_result(static_cast<Byte>(product));
+    r.c = (product > 0xFFu);
+    return r;
+}

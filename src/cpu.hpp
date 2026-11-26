@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "memory.hpp"
+#include "stack.hpp"
 
 enum class Op : std::uint8_t {
     Halt = 0x00,
@@ -22,6 +23,7 @@ enum class Op : std::uint8_t {
     Inc = 0x18,
     Dec = 0x19,
     Cmp = 0x1A,
+    Mul = 0x1B,
 
     LoadI_A = 0x20,
     LoadI_B = 0x21,
@@ -46,6 +48,13 @@ enum class Op : std::uint8_t {
     Plot = 0x41,
     Unplot = 0x42,
     Show = 0x43,
+
+    PushA = 0x50,
+    PopA = 0x51,
+    PushB = 0x52,
+    PopB = 0x53,
+    Call = 0x54,
+    Ret = 0x55,
 };
 
 struct Flags {
@@ -56,6 +65,7 @@ struct Flags {
 
 struct CPU {
     Memory* mem = nullptr;
+    Stack stack;
     std::uint16_t pc = 0;
     Byte a = 0;
     Byte b = 0;

@@ -40,6 +40,7 @@ bool checked_h_load(CPU& cpu, Byte& value) {
 }
 
 void step(CPU& cpu) {
+    cpu.stack.mem = cpu.mem;
     if (cpu.halted) {
         std::cout << "halted\n";
         return;
@@ -75,6 +76,7 @@ void step(CPU& cpu) {
     case Op::Inc:
     case Op::Dec:
     case Op::Cmp:
+    case Op::Mul:
     case Op::LoadI_A:
     case Op::LoadI_B:
     case Op::LoadA:
@@ -96,6 +98,12 @@ void step(CPU& cpu) {
     case Op::Plot:
     case Op::Unplot:
     case Op::Show:
+    case Op::PushA:
+    case Op::PopA:
+    case Op::PushB:
+    case Op::PopB:
+    case Op::Call:
+    case Op::Ret:
         break;
     default:
         std::cout << "unknown opcode: 0x" << std::hex << static_cast<int>(op) << std::dec << '\n';
@@ -163,6 +171,9 @@ void step(CPU& cpu) {
             cpu.f.c = r.c;
             break;
         }
+        case 0xB:
+            apply_alu_result(cpu, alu_mul(cpu.a, cpu.b));
+            break;
         default:
             std::cout << "unknown opcode: 0x" << std::hex << static_cast<int>(op) << std::dec << '\n';
             cpu.halted = true;
@@ -294,6 +305,79 @@ void step(CPU& cpu) {
         cpu.pc += 1;
         break;
 
+    case 0x5:
+        switch (subcode) {
+        case 0x0:
+            if (!stack_push_byte(cpu.stack, cpu.a)) {
+                std::cout << "stack overflow at 0x" << std::hex << cpu.stack.sp << std::dec << '\n';
+                cpu.halted = true;
+                break;
+            }
+            cpu.pc += 1;
+            break;
+        case 0x1: {
+            Byte value = 0;
+            if (!stack_pop_byte(cpu.stack, value)) {
+                std::cout << "stack underflow at 0x" << std::hex << cpu.stack.sp << std::dec << '\n';
+                cpu.halted = true;
+                break;
+            }
+            cpu.a = value;
+            cpu.pc += 1;
+            break;
+        }
+        case 0x2:
+            if (!stack_push_byte(cpu.stack, cpu.b)) {
+                std::cout << "stack overflow at 0x" << std::hex << cpu.stack.sp << std::dec << '\n';
+                cpu.halted = true;
+                break;
+            }
+            cpu.pc += 1;
+            break;
+        case 0x3: {
+            Byte value = 0;
+            if (!stack_pop_byte(cpu.stack, value)) {
+                std::cout << "stack underflow at 0x" << std::hex << cpu.stack.sp << std::dec << '\n';
+                cpu.halted = true;
+                break;
+            }
+            cpu.b = value;
+            cpu.pc += 1;
+            break;
+        }
+        case 0x4: {
+            Byte lo, hi;
+            if (!pc_read(cpu, 1, lo) || !pc_read(cpu, 2, hi)) {
+                std::cout << "PC outside memory\n";
+                cpu.halted = true;
+                break;
+            }
+            const std::uint16_t ret = static_cast<std::uint16_t>(cpu.pc + 3);
+            if (!stack_push_word(cpu.stack, ret)) {
+                std::cout << "stack overflow at 0x" << std::hex << cpu.stack.sp << std::dec << '\n';
+                cpu.halted = true;
+                break;
+            }
+            cpu.pc = static_cast<std::uint16_t>(lo | (static_cast<std::uint16_t>(hi) << 8));
+            break;
+        }
+        case 0x5: {
+            std::uint16_t ret = 0;
+            if (!stack_pop_word(cpu.stack, ret)) {
+                std::cout << "stack underflow at 0x" << std::hex << cpu.stack.sp << std::dec << '\n';
+                cpu.halted = true;
+                break;
+            }
+            cpu.pc = ret;
+            break;
+        }
+        default:
+            std::cout << "unknown opcode: 0x" << std::hex << static_cast<int>(op) << std::dec << '\n';
+            cpu.halted = true;
+            break;
+        }
+        break;
+
     default:
         std::cout << "unknown opcode: 0x" << std::hex << static_cast<int>(op) << std::dec << '\n';
         cpu.halted = true;
@@ -302,7 +386,7 @@ void step(CPU& cpu) {
 }
 
 void dump_regs(const CPU& cpu) {
-    std::cout << "pc=" << cpu.pc << " h=" << cpu.h
+    std::cout << "pc=" << cpu.pc << " sp=" << cpu.stack.sp << " h=" << cpu.h
               << " a=" << static_cast<int>(cpu.a)
               << " b=" << static_cast<int>(cpu.b)
               << " z=" << (cpu.f.z ? 1 : 0) << " n=" << (cpu.f.n ? 1 : 0)

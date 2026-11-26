@@ -19,3 +19,4 @@ AluResult alu_shl(Byte a);
 AluResult alu_shr(Byte a);
 AluResult alu_inc(Byte a);
 AluResult alu_dec(Byte a);
+AluResult alu_mul(Byte a, Byte b);

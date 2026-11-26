@@ -36,7 +36,7 @@ static void print_help() {
               << "  dump              вивести всі " << MEM_SIZE << " байтів\n"
               << "  get <addr>        показати один байт у 4 формах\n"
               << "  set <addr> <val>  записати один байт (dec або 0x hex)\n"
-              << "  reg <a|b|h|pc> <val> встановити регістр CPU\n"
+              << "  reg <a|b|h|pc|sp> <val> встановити регістр CPU\n"
               << "  regs              показати регістри CPU та флаги\n"
               << "  step              виконати одну інструкцію\n"
               << "  run               виконувати до HALT або помилки\n"
@@ -45,6 +45,7 @@ static void print_help() {
               << "  unplot <x> <y>   погасити піксель\n"
               << "  clear            очистити відеопам'ять 0xA00..0xAFF\n"
               << "  show             намалювати відеопам'ять у терміналі\n"
+              << "  stack            показати SP і верхні байти стека\n"
               << "  alu <op> <a> [b]  виконати ALU-операцію над байтом або двома байтами\n"
               << "  help              показати цей список\n"
               << "  quit              вийти\n"
@@ -148,7 +149,7 @@ int main() {
             std::string r, v;
             long value = 0;
             if (!(words >> r) || !(words >> v) || !parse_number(v, value) || value < 0) {
-                std::cout << "usage: reg <a|b|h|pc> <value>\n";
+                std::cout << "usage: reg <a|b|h|pc|sp> <value>\n";
             } else if (r == "a" || r == "b") {
                 if (value > 255) {
                     std::cout << "A/B must be 0..255\n";
@@ -163,6 +164,12 @@ int main() {
             } else if (r == "pc") {
                 if (value > 65535) std::cout << "PC must be 0..65535\n";
                 else cpu.pc = static_cast<std::uint16_t>(value);
+            } else if (r == "sp") {
+                if (value < STACK_LO || value > STACK_HI) {
+                    std::cout << "SP must be 0xF00..0xFFF\n";
+                } else {
+                    cpu.stack.sp = static_cast<std::uint16_t>(value);
+                }
             } else {
                 std::cout << "unknown register: " << r << '\n';
             }
@@ -257,6 +264,13 @@ int main() {
                 }
             }
             show(mem);
+        } else if (cmd == "stack") {
+            std::cout << "sp=" << cpu.stack.sp << '\n';
+            for (std::uint16_t addr = cpu.stack.sp + 1;
+                 addr <= STACK_HI && addr < cpu.stack.sp + 9; ++addr) {
+                std::cout << "0x" << std::hex << addr << std::dec
+                          << "=" << static_cast<int>(mem_get(mem, addr)) << '\n';
+            }
         } else {
             std::cout << "unknown command: " << cmd << " (try `help`)\n";
         }
