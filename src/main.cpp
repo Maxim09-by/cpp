@@ -14,6 +14,7 @@
 #include "alu.hpp"
 #include "cpu.hpp"
 #include "dump.hpp"
+#include "display.hpp"
 #include "memory.hpp"
 
 // Перетворює слово на число. Приймає десятковий формат (65) і hex (0x41).
@@ -39,6 +40,10 @@ static void print_help() {
               << "  step              виконати одну інструкцію\n"
               << "  run               виконувати до HALT або помилки\n"
               << "  find <lo> <hi> <byte>  знайти перше входження байта в пам'яті\n"
+              << "  plot <x> <y>     засвітити піксель на екрані 64x32\n"
+              << "  unplot <x> <y>   погасити піксель\n"
+              << "  clear            очистити відеопам'ять 0xA00..0xAFF\n"
+              << "  show             намалювати відеопам'ять у терміналі\n"
               << "  alu <op> <a> [b]  виконати ALU-операцію над байтом або двома байтами\n"
               << "  help              показати цей список\n"
               << "  quit              вийти\n";
@@ -200,6 +205,23 @@ int main() {
             } else {
                 std::cout << "usage: alu <add|sub|and|or|xor> <a> <b>; unary: <not|shl|shr> <a>\n";
             }
+        } else if (cmd == "plot" || cmd == "unplot") {
+            std::string x_word, y_word;
+            long x = 0, y = 0;
+            if (!(words >> x_word) || !(words >> y_word) ||
+                !parse_number(x_word, x) || !parse_number(y_word, y)) {
+                std::cout << "usage: " << cmd << " <x> <y>\n";
+            } else if (x < 0 || y < 0 || x >= SCREEN_WIDTH || y >= SCREEN_HEIGHT) {
+                std::cout << "pixel outside screen: x 0..63, y 0..31\n";
+            } else if (cmd == "plot") {
+                plot(mem, static_cast<int>(x), static_cast<int>(y));
+            } else {
+                unplot(mem, static_cast<int>(x), static_cast<int>(y));
+            }
+        } else if (cmd == "clear") {
+            clear_screen(mem);
+        } else if (cmd == "show") {
+            show(mem);
         } else {
             std::cout << "unknown command: " << cmd << " (try `help`)\n";
         }

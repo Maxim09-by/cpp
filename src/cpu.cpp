@@ -3,6 +3,7 @@
 #include <iostream>
 
 #include "alu.hpp"
+#include "display.hpp"
 
 std::uint8_t decode_group(Byte op) {
     return static_cast<std::uint8_t>((op >> 4) & 0x0Fu);
@@ -72,12 +73,28 @@ void step(CPU& cpu) {
         case 0x3:
             std::cout << static_cast<int>(cpu.a) << ' ';
             break;
+        case 0x4: {
+            Byte lo, hi;
+            if (!pc_read(cpu, 1, lo) || !pc_read(cpu, 2, hi)) {
+                std::cout << "PC outside memory\n";
+                cpu.halted = true;
+                break;
+            }
+            std::uint16_t addr = static_cast<std::uint16_t>(lo | (static_cast<std::uint16_t>(hi) << 8));
+            for (std::size_t count = 0; count < 256 && addr + count < MEM_SIZE; ++count) {
+                Byte value = mem_get(*cpu.mem, addr + count);
+                if (value == 0) break;
+                std::cout << static_cast<char>(value);
+            }
+            cpu.pc += 3;
+            break;
+        }
         default:
             std::cout << "unknown opcode: 0x" << std::hex << static_cast<int>(op) << std::dec << '\n';
             cpu.halted = true;
             break;
         }
-        cpu.pc += 1;
+        if (op != OP_OUTS) cpu.pc += 1;
         break;
 
     case 0x1:
@@ -196,6 +213,38 @@ void step(CPU& cpu) {
             cpu.halted = true;
             break;
         }
+        break;
+
+    case 0x4:
+        switch (subcode) {
+        case 0x0:
+            clear_screen(*cpu.mem);
+            break;
+        case 0x1:
+            if (cpu.a >= SCREEN_WIDTH || cpu.b >= SCREEN_HEIGHT) {
+                cpu.f.c = true;
+            } else {
+                plot(*cpu.mem, static_cast<int>(cpu.a), static_cast<int>(cpu.b));
+                cpu.f.c = false;
+            }
+            break;
+        case 0x2:
+            if (cpu.a >= SCREEN_WIDTH || cpu.b >= SCREEN_HEIGHT) {
+                cpu.f.c = true;
+            } else {
+                unplot(*cpu.mem, static_cast<int>(cpu.a), static_cast<int>(cpu.b));
+                cpu.f.c = false;
+            }
+            break;
+        case 0x3:
+            show(*cpu.mem);
+            break;
+        default:
+            std::cout << "unknown opcode: 0x" << std::hex << static_cast<int>(op) << std::dec << '\n';
+            cpu.halted = true;
+            break;
+        }
+        cpu.pc += 1;
         break;
 
     default:

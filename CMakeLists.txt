@@ -11,6 +11,7 @@ add_executable(ember
     src/dump.cpp
     src/alu.cpp
     src/cpu.cpp
+    src/display.cpp
 )
 
 target_compile_options(ember PRIVATE -Wall -Wextra -Werror)
