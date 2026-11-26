@@ -16,6 +16,7 @@
 #include "dump.hpp"
 #include "display.hpp"
 #include "memory.hpp"
+#include "sprite.hpp"
 
 // Перетворює слово на число. Приймає десятковий формат (65) і hex (0x41).
 // Повертає false, якщо слово взагалі не є числом.
@@ -46,7 +47,9 @@ static void print_help() {
               << "  show             намалювати відеопам'ять у терміналі\n"
               << "  alu <op> <a> [b]  виконати ALU-операцію над байтом або двома байтами\n"
               << "  help              показати цей список\n"
-              << "  quit              вийти\n";
+              << "  quit              вийти\n"
+              << "  sprite <i> <x> <y> <vx> <vy>  налаштувати живий спрайт 0..7\n"
+              << "  tick             рухати спрайти й малювати екран\n";
 }
 
 static void print_alu_result(const std::string& op, Byte lhs, Byte rhs) {
@@ -86,6 +89,8 @@ int main() {
     Memory mem;  // 4096 bytes, on the stack, zeroed by the {} in memory.hpp
     CPU cpu;
     cpu.mem = &mem;
+
+    Sprite sprites[SPRITE_COUNT]{};
 
     std::cout << "ember 0.1 - 4096 bytes of memory you can see. Type `help`.\n";
 
@@ -221,6 +226,36 @@ int main() {
         } else if (cmd == "clear") {
             clear_screen(mem);
         } else if (cmd == "show") {
+            show(mem);
+        } else if (cmd == "sprite") {
+            std::string i_word, x_word, y_word, vx_word, vy_word;
+            long i = 0, x = 0, y = 0, vx = 0, vy = 0;
+            if (!(words >> i_word) || !(words >> x_word) || !(words >> y_word) ||
+                !(words >> vx_word) || !(words >> vy_word) ||
+                !parse_number(i_word, i) || !parse_number(x_word, x) ||
+                !parse_number(y_word, y) || !parse_number(vx_word, vx) ||
+                !parse_number(vy_word, vy)) {
+                std::cout << "usage: sprite <i> <x> <y> <vx> <vy>\n";
+            } else if (i < 0 || i >= static_cast<long>(SPRITE_COUNT) ||
+                       x < 0 || x >= SCREEN_WIDTH || y < 0 || y >= SCREEN_HEIGHT ||
+                       vx < -127 || vx > 127 || vy < -127 || vy > 127) {
+                std::cout << "sprite: i 0..7, x 0..63, y 0..31, vx/vy -127..127\n";
+            } else {
+                Sprite& sprite = sprites[static_cast<std::size_t>(i)];
+                sprite.x = static_cast<std::uint8_t>(x);
+                sprite.y = static_cast<std::uint8_t>(y);
+                sprite.vx = static_cast<std::int8_t>(vx);
+                sprite.vy = static_cast<std::int8_t>(vy);
+                sprite.alive = true;
+            }
+        } else if (cmd == "tick") {
+            tick_sprites(sprites);
+            clear_screen(mem);
+            for (const Sprite& sprite : sprites) {
+                if (sprite.alive) {
+                    plot(mem, static_cast<int>(sprite.x), static_cast<int>(sprite.y));
+                }
+            }
             show(mem);
         } else {
             std::cout << "unknown command: " << cmd << " (try `help`)\n";

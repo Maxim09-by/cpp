@@ -56,6 +56,53 @@ void step(CPU& cpu) {
         return;
     }
 
+    const Op instruction = static_cast<Op>(op);
+
+    switch (instruction) {
+    case Op::Halt:
+    case Op::Nop:
+    case Op::Out:
+    case Op::OutN:
+    case Op::OutS:
+    case Op::Add:
+    case Op::Sub:
+    case Op::And:
+    case Op::Or:
+    case Op::Xor:
+    case Op::Not:
+    case Op::Shl:
+    case Op::Shr:
+    case Op::Inc:
+    case Op::Dec:
+    case Op::Cmp:
+    case Op::LoadI_A:
+    case Op::LoadI_B:
+    case Op::LoadA:
+    case Op::LoadB:
+    case Op::StoreA:
+    case Op::StoreB:
+    case Op::MovAB:
+    case Op::MovBA:
+    case Op::LoadH:
+    case Op::LoadAH:
+    case Op::StoreAH:
+    case Op::IncH:
+    case Op::DecH:
+    case Op::HLow:
+    case Op::Jump:
+    case Op::JumpZ:
+    case Op::JumpNZ:
+    case Op::Cls:
+    case Op::Plot:
+    case Op::Unplot:
+    case Op::Show:
+        break;
+    default:
+        std::cout << "unknown opcode: 0x" << std::hex << static_cast<int>(op) << std::dec << '\n';
+        cpu.halted = true;
+        return;
+    }
+
     const std::uint8_t group = decode_group(op);
     const std::uint8_t subcode = decode_subcode(op);
 
@@ -94,7 +141,7 @@ void step(CPU& cpu) {
             cpu.halted = true;
             break;
         }
-        if (op != OP_OUTS) cpu.pc += 1;
+        if (instruction != Op::OutS) cpu.pc += 1;
         break;
 
     case 0x1:
